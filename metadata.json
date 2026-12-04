@@ -1,0 +1,6 @@
+{
+  "name": "Ogume — The Living Heritage of a People",
+  "description": "Digital cultural institution, museum archive, and living heritage platform dedicated to Ogume, Ndokwa West Local Government Area, Delta State, Nigeria.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

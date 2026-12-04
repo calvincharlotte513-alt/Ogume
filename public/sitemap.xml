@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>/</loc><priority>1.0</priority></url>
+  <url><loc>/history</loc><priority>0.9</priority></url>
+  <url><loc>/origins</loc><priority>0.9</priority></url>
+  <url><loc>/villages</loc><priority>0.9</priority></url>
+  <url><loc>/villages/ogbe-ogume</loc><priority>0.8</priority></url>
+  <url><loc>/villages/ogbagu</loc><priority>0.8</priority></url>
+  <url><loc>/villages/ogbe-ole</loc><priority>0.8</priority></url>
+  <url><loc>/villages/utue</loc><priority>0.8</priority></url>
+  <url><loc>/villages/igbe</loc><priority>0.8</priority></url>
+  <url><loc>/villages/obodo-ugwa</loc><priority>0.8</priority></url>
+  <url><loc>/villages/umuchime</loc><priority>0.8</priority></url>
+  <url><loc>/culture</loc><priority>0.9</priority></url>
+  <url><loc>/nduku-festival</loc><priority>0.9</priority></url>
+  <url><loc>/ikenge-festival</loc><priority>0.9</priority></url>
+  <url><loc>/ukele-music</loc><priority>0.8</priority></url>
+  <url><loc>/dance-masquerades</loc><priority>0.8</priority></url>
+  <url><loc>/leadership</loc><priority>0.8</priority></url>
+  <url><loc>/people</loc><priority>0.8</priority></url>
+  <url><loc>/cuisine</loc><priority>0.8</priority></url>
+  <url><loc>/language</loc><priority>0.8</priority></url>
+  <url><loc>/gallery</loc><priority>0.8</priority></url>
+  <url><loc>/documentaries</loc><priority>0.9</priority></url>
+  <url><loc>/archives</loc><priority>0.9</priority></url>
+  <url><loc>/memory-project</loc><priority>0.9</priority></url>
+  <url><loc>/visit</loc><priority>0.7</priority></url>
+  <url><loc>/diaspora</loc><priority>0.7</priority></url>
+  <url><loc>/news</loc><priority>0.8</priority></url>
+  <url><loc>/contact</loc><priority>0.7</priority></url>
+</urlset>

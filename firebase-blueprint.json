@@ -1,0 +1,232 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account and RBAC role assignment.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "role": { "type": "string", "enum": ["super_admin", "editor", "historian", "contributor", "member"] },
+        "villageAffiliation": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "role", "createdAt", "updatedAt"]
+    },
+    "Village": {
+      "title": "Village",
+      "description": "Verified cultural and historical profile for one of the seven villages of Ogume.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "pattern": "^[a-z0-9-]+$", "maxLength": 64 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "historicalBackground": { "type": "string", "maxLength": 8000 },
+        "lineageInfo": { "type": "string", "maxLength": 4000 },
+        "traditionalInstitutions": { "type": "string", "maxLength": 4000 },
+        "culturalPractices": { "type": "string", "maxLength": 4000 },
+        "notablePersonalities": { "type": "string", "maxLength": 4000 },
+        "landmarks": { "type": "string", "maxLength": 4000 },
+        "verificationStatus": { "type": "string", "enum": ["verified_community_record", "oral_tradition_pending_review", "requires_elder_verification"] },
+        "sourceCitations": { "type": "string", "maxLength": 2000 },
+        "updatedByUid": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "name", "historicalBackground", "verificationStatus", "updatedByUid", "updatedAt"]
+    },
+    "Article": {
+      "title": "Article",
+      "description": "Editorial monograph, community news announcement, or historical essay.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "pattern": "^[a-z0-9-]+$", "maxLength": 120 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "category": { "type": "string", "maxLength": 80 },
+        "pageTarget": { "type": "string", "maxLength": 80 },
+        "summary": { "type": "string", "maxLength": 1000 },
+        "body": { "type": "string", "maxLength": 20000 },
+        "epistemicClassification": { "type": "string", "enum": ["documented_history", "oral_tradition", "community_account", "contemporary_interpretation"] },
+        "citations": { "type": "string", "maxLength": 2000 },
+        "authorName": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["draft", "published"] },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "createdByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "title", "category", "summary", "body", "epistemicClassification", "authorName", "status", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "MuseumExhibit": {
+      "title": "MuseumExhibit",
+      "description": "Digital museum accession record and verified media inventory entry.",
+      "type": "object",
+      "properties": {
+        "accessionNumber": { "type": "string", "maxLength": 64 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "category": { "type": "string", "maxLength": 80 },
+        "period": { "type": "string", "maxLength": 80 },
+        "village": { "type": "string", "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 5000 },
+        "provenance": { "type": "string", "maxLength": 2000 },
+        "medium": { "type": "string", "maxLength": 200 },
+        "source": { "type": "string", "maxLength": 300 },
+        "creator": { "type": "string", "maxLength": 200 },
+        "originalUrl": { "type": "string", "maxLength": 500 },
+        "dateRecorded": { "type": "string", "maxLength": 80 },
+        "location": { "type": "string", "maxLength": 120 },
+        "copyrightStatus": { "type": "string", "enum": ["community_authorized", "public_domain", "licensed_research", "commission_illustration", "pending_clearance"] },
+        "permissionStatus": { "type": "string", "enum": ["cleared_for_publication", "awaiting_contributor_consent", "restricted_sacred"] },
+        "verificationStatus": { "type": "string", "enum": ["verified", "flagged_for_replacement", "under_review"] },
+        "imageUrl": { "type": "string", "maxLength": 500000 },
+        "isPlaceholder": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["draft", "published"] },
+        "createdByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["accessionNumber", "title", "category", "description", "copyrightStatus", "permissionStatus", "verificationStatus", "isPlaceholder", "status", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "Documentary": {
+      "title": "Documentary",
+      "description": "Documentary film, oral history testimony, festival recording, or traditional music video.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "collectionName": { "type": "string", "maxLength": 100 },
+        "duration": { "type": "string", "maxLength": 32 },
+        "year": { "type": "string", "maxLength": 32 },
+        "village": { "type": "string", "maxLength": 80 },
+        "sourceType": { "type": "string", "enum": ["youtube", "direct", "archival_placeholder"] },
+        "videoUrl": { "type": "string", "maxLength": 500 },
+        "thumbnailUrl": { "type": "string", "maxLength": 500 },
+        "description": { "type": "string", "maxLength": 3000 },
+        "subtitlesSummary": { "type": "string", "maxLength": 3000 },
+        "speakerOrDirector": { "type": "string", "maxLength": 150 },
+        "permissionStatus": { "type": "string", "enum": ["cleared_for_publication", "awaiting_contributor_consent"] },
+        "status": { "type": "string", "enum": ["draft", "published"] },
+        "createdByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "collectionName", "sourceType", "description", "permissionStatus", "status", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "FestivalEvent": {
+      "title": "FestivalEvent",
+      "description": "Annual festival, seasonal rite, or community gathering in the Ogume cultural calendar.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "festivalType": { "type": "string", "maxLength": 80 },
+        "monthIndex": { "type": "integer" },
+        "dateLabel": { "type": "string", "maxLength": 80 },
+        "village": { "type": "string", "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 3000 },
+        "significance": { "type": "string", "maxLength": 2000 },
+        "isSacredRestricted": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["draft", "published"] },
+        "updatedByUid": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "festivalType", "monthIndex", "dateLabel", "village", "description", "isSacredRestricted", "status", "updatedByUid", "updatedAt"]
+    },
+    "MemorySubmission": {
+      "title": "MemorySubmission",
+      "description": "Community submission to the Ogume Digital Memory Project with moderation and correction workflow.",
+      "type": "object",
+      "properties": {
+        "submitterUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "contributorName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "submissionType": { "type": "string", "enum": ["historical_photograph", "family_picture", "traditional_song", "cultural_video", "historical_document", "audio_recording", "elder_interview", "ancestral_story", "village_history", "disappearing_tradition"] },
+        "title": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "dateCaptured": { "type": "string", "maxLength": 80 },
+        "locationVillage": { "type": "string", "maxLength": 100 },
+        "description": { "type": "string", "minLength": 10, "maxLength": 5000 },
+        "permissionGranted": { "type": "boolean" },
+        "permissionStatement": { "type": "string", "maxLength": 500 },
+        "mediaDataUrl": { "type": "string", "maxLength": 550000 },
+        "externalMediaUrl": { "type": "string", "maxLength": 500 },
+        "approvalStatus": { "type": "string", "enum": ["pending", "approved", "rejected", "removed"] },
+        "verificationStatus": { "type": "string", "enum": ["awaiting_historian_review", "community_verified", "elder_endorsed"] },
+        "correctionRequested": { "type": "boolean" },
+        "removalRequested": { "type": "boolean" },
+        "correctionNote": { "type": "string", "maxLength": 1000 },
+        "editorialNote": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["submitterUid", "contributorName", "submissionType", "title", "locationVillage", "description", "permissionGranted", "approvalStatus", "verificationStatus", "correctionRequested", "removalRequested", "createdAt", "updatedAt"]
+    },
+    "SiteConfig": {
+      "title": "SiteConfig",
+      "description": "CMS site-wide configuration for homepage hero, SEO metadata, and navigation links.",
+      "type": "object",
+      "properties": {
+        "heroTitle": { "type": "string", "maxLength": 200 },
+        "heroSubtitle": { "type": "string", "maxLength": 500 },
+        "heroTagline": { "type": "string", "maxLength": 200 },
+        "seoTitle": { "type": "string", "maxLength": 120 },
+        "seoDescription": { "type": "string", "maxLength": 300 },
+        "seoKeywords": { "type": "string", "maxLength": 500 },
+        "announcementBanner": { "type": "string", "maxLength": 300 },
+        "navOrder": { "type": "string", "maxLength": 1500 },
+        "updatedByUid": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["updatedByUid", "updatedAt"]
+    },
+    "ContactInquiry": {
+      "title": "ContactInquiry",
+      "description": "Research, diaspora, or heritage contribution inquiry submitted by signed-in visitors.",
+      "type": "object",
+      "properties": {
+        "senderUid": { "type": "string", "maxLength": 128 },
+        "senderName": { "type": "string", "maxLength": 120 },
+        "topic": { "type": "string", "enum": ["research_access", "heritage_contribution", "village_correction", "diaspora_network", "visit_ogume", "general"] },
+        "villageFocus": { "type": "string", "maxLength": 80 },
+        "message": { "type": "string", "maxLength": 3000 },
+        "status": { "type": "string", "enum": ["new", "reviewed", "archived"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderUid", "senderName", "topic", "message", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/user_profiles/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles and RBAC role assignments."
+    },
+    "/villages/{villageId}": {
+      "schema": { "$ref": "#/entities/Village" },
+      "description": "Profiles of the seven villages of Ogume."
+    },
+    "/articles/{articleId}": {
+      "schema": { "$ref": "#/entities/Article" },
+      "description": "Editorial articles, historical essays, and community news."
+    },
+    "/museum_exhibits/{exhibitId}": {
+      "schema": { "$ref": "#/entities/MuseumExhibit" },
+      "description": "Museum exhibits and international media inventory."
+    },
+    "/documentaries/{docId}": {
+      "schema": { "$ref": "#/entities/Documentary" },
+      "description": "Documentary films, interviews, and cultural recordings."
+    },
+    "/festivals_events/{eventId}": {
+      "schema": { "$ref": "#/entities/FestivalEvent" },
+      "description": "Cultural and festival calendar events."
+    },
+    "/memory_submissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/MemorySubmission" },
+      "description": "Ogume Digital Memory Project community submissions."
+    },
+    "/site_config/{configId}": {
+      "schema": { "$ref": "#/entities/SiteConfig" },
+      "description": "CMS configuration for homepage, SEO, and navigation."
+    },
+    "/contact_inquiries/{inquiryId}": {
+      "schema": { "$ref": "#/entities/ContactInquiry" },
+      "description": "Authenticated contact and research inquiries."
+    }
+  }
+}

@@ -1,0 +1,403 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helper Primitives ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'calvincharlotte513@gmail.com';
+    }
+
+    function hasRole(allowedRoles) {
+      return isVerifiedUser()
+        && exists(/databases/$(database)/documents/user_profiles/$(request.auth.uid))
+        && get(/databases/$(database)/documents/user_profiles/$(request.auth.uid)).data.role in allowedRoles;
+    }
+
+    function isSuperAdmin() {
+      return isBootstrappedAdmin() || hasRole(['super_admin']);
+    }
+
+    function isEditorialStaff() {
+      return isBootstrappedAdmin() || hasRole(['super_admin', 'editor', 'historian']);
+    }
+
+    function isApprovedContributor() {
+      return isEditorialStaff() || hasRole(['contributor']);
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'role', 'villageAffiliation', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.role in ['super_admin', 'editor', 'historian', 'contributor', 'member']
+        && (!('villageAffiliation' in data) || (data.villageAffiliation is string && data.villageAffiliation.size() <= 80))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVillage(data) {
+      return data.keys().hasAll(['slug', 'name', 'historicalBackground', 'verificationStatus', 'updatedByUid', 'updatedAt'])
+        && data.keys().hasOnly(['slug', 'name', 'historicalBackground', 'lineageInfo', 'traditionalInstitutions', 'culturalPractices', 'notablePersonalities', 'landmarks', 'verificationStatus', 'sourceCitations', 'updatedByUid', 'updatedAt'])
+        && data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 64
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 100
+        && data.historicalBackground is string && data.historicalBackground.size() >= 10 && data.historicalBackground.size() <= 8000
+        && (!('lineageInfo' in data) || (data.lineageInfo is string && data.lineageInfo.size() <= 4000))
+        && (!('traditionalInstitutions' in data) || (data.traditionalInstitutions is string && data.traditionalInstitutions.size() <= 4000))
+        && (!('culturalPractices' in data) || (data.culturalPractices is string && data.culturalPractices.size() <= 4000))
+        && (!('notablePersonalities' in data) || (data.notablePersonalities is string && data.notablePersonalities.size() <= 4000))
+        && (!('landmarks' in data) || (data.landmarks is string && data.landmarks.size() <= 4000))
+        && data.verificationStatus in ['verified_community_record', 'oral_tradition_pending_review', 'requires_elder_verification']
+        && (!('sourceCitations' in data) || (data.sourceCitations is string && data.sourceCitations.size() <= 2000))
+        && data.updatedByUid is string && data.updatedByUid == request.auth.uid
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidArticle(data) {
+      return data.keys().hasAll(['slug', 'title', 'category', 'summary', 'body', 'epistemicClassification', 'authorName', 'status', 'createdByUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['slug', 'title', 'category', 'pageTarget', 'summary', 'body', 'epistemicClassification', 'citations', 'authorName', 'status', 'imageUrl', 'createdByUid', 'createdAt', 'updatedAt'])
+        && data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 120
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 200
+        && data.category is string && data.category.size() >= 2 && data.category.size() <= 80
+        && (!('pageTarget' in data) || (data.pageTarget is string && data.pageTarget.size() <= 80))
+        && data.summary is string && data.summary.size() >= 5 && data.summary.size() <= 1000
+        && data.body is string && data.body.size() >= 10 && data.body.size() <= 20000
+        && data.epistemicClassification in ['documented_history', 'oral_tradition', 'community_account', 'contemporary_interpretation']
+        && (!('citations' in data) || (data.citations is string && data.citations.size() <= 2000))
+        && data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 120
+        && data.status in ['draft', 'published']
+        && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 500))
+        && data.createdByUid is string && data.createdByUid.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExhibit(data) {
+      return data.keys().hasAll(['accessionNumber', 'title', 'category', 'description', 'copyrightStatus', 'permissionStatus', 'verificationStatus', 'isPlaceholder', 'status', 'createdByUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['accessionNumber', 'title', 'category', 'period', 'village', 'description', 'provenance', 'medium', 'source', 'creator', 'originalUrl', 'dateRecorded', 'location', 'copyrightStatus', 'permissionStatus', 'verificationStatus', 'imageUrl', 'isPlaceholder', 'status', 'createdByUid', 'createdAt', 'updatedAt'])
+        && data.accessionNumber is string && data.accessionNumber.size() >= 2 && data.accessionNumber.size() <= 64
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 200
+        && data.category is string && data.category.size() >= 2 && data.category.size() <= 80
+        && (!('period' in data) || (data.period is string && data.period.size() <= 80))
+        && (!('village' in data) || (data.village is string && data.village.size() <= 80))
+        && data.description is string && data.description.size() >= 5 && data.description.size() <= 5000
+        && (!('provenance' in data) || (data.provenance is string && data.provenance.size() <= 2000))
+        && (!('medium' in data) || (data.medium is string && data.medium.size() <= 200))
+        && (!('source' in data) || (data.source is string && data.source.size() <= 300))
+        && (!('creator' in data) || (data.creator is string && data.creator.size() <= 200))
+        && (!('originalUrl' in data) || (data.originalUrl is string && data.originalUrl.size() <= 500))
+        && (!('dateRecorded' in data) || (data.dateRecorded is string && data.dateRecorded.size() <= 80))
+        && (!('location' in data) || (data.location is string && data.location.size() <= 120))
+        && data.copyrightStatus in ['community_authorized', 'public_domain', 'licensed_research', 'commission_illustration', 'pending_clearance']
+        && data.permissionStatus in ['cleared_for_publication', 'awaiting_contributor_consent', 'restricted_sacred']
+        && data.verificationStatus in ['verified', 'flagged_for_replacement', 'under_review']
+        && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 550000))
+        && data.isPlaceholder is bool
+        && data.status in ['draft', 'published']
+        && data.createdByUid is string && data.createdByUid.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDocumentary(data) {
+      return data.keys().hasAll(['title', 'collectionName', 'sourceType', 'description', 'permissionStatus', 'status', 'createdByUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'collectionName', 'duration', 'year', 'village', 'sourceType', 'videoUrl', 'thumbnailUrl', 'description', 'subtitlesSummary', 'speakerOrDirector', 'permissionStatus', 'status', 'createdByUid', 'createdAt', 'updatedAt'])
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 200
+        && data.collectionName is string && data.collectionName.size() >= 2 && data.collectionName.size() <= 100
+        && (!('duration' in data) || (data.duration is string && data.duration.size() <= 32))
+        && (!('year' in data) || (data.year is string && data.year.size() <= 32))
+        && (!('village' in data) || (data.village is string && data.village.size() <= 80))
+        && data.sourceType in ['youtube', 'direct', 'archival_placeholder']
+        && (!('videoUrl' in data) || (data.videoUrl is string && data.videoUrl.size() <= 500))
+        && (!('thumbnailUrl' in data) || (data.thumbnailUrl is string && data.thumbnailUrl.size() <= 500))
+        && data.description is string && data.description.size() >= 5 && data.description.size() <= 3000
+        && (!('subtitlesSummary' in data) || (data.subtitlesSummary is string && data.subtitlesSummary.size() <= 3000))
+        && (!('speakerOrDirector' in data) || (data.speakerOrDirector is string && data.speakerOrDirector.size() <= 150))
+        && data.permissionStatus in ['cleared_for_publication', 'awaiting_contributor_consent']
+        && data.status in ['draft', 'published']
+        && data.createdByUid is string && data.createdByUid.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFestivalEvent(data) {
+      return data.keys().hasAll(['title', 'festivalType', 'monthIndex', 'dateLabel', 'village', 'description', 'isSacredRestricted', 'status', 'updatedByUid', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'festivalType', 'monthIndex', 'dateLabel', 'village', 'description', 'significance', 'isSacredRestricted', 'status', 'updatedByUid', 'updatedAt'])
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 160
+        && data.festivalType is string && data.festivalType.size() >= 2 && data.festivalType.size() <= 80
+        && data.monthIndex is int && data.monthIndex >= 1 && data.monthIndex <= 12
+        && data.dateLabel is string && data.dateLabel.size() >= 2 && data.dateLabel.size() <= 80
+        && data.village is string && data.village.size() >= 2 && data.village.size() <= 80
+        && data.description is string && data.description.size() >= 5 && data.description.size() <= 3000
+        && (!('significance' in data) || (data.significance is string && data.significance.size() <= 2000))
+        && data.isSacredRestricted is bool
+        && data.status in ['draft', 'published']
+        && data.updatedByUid is string && data.updatedByUid == request.auth.uid
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMemorySubmission(data) {
+      return data.keys().hasAll(['submitterUid', 'contributorName', 'submissionType', 'title', 'locationVillage', 'description', 'permissionGranted', 'approvalStatus', 'verificationStatus', 'correctionRequested', 'removalRequested', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['submitterUid', 'contributorName', 'submissionType', 'title', 'dateCaptured', 'locationVillage', 'description', 'permissionGranted', 'permissionStatement', 'mediaDataUrl', 'externalMediaUrl', 'approvalStatus', 'verificationStatus', 'correctionRequested', 'removalRequested', 'correctionNote', 'editorialNote', 'reviewedByUid', 'createdAt', 'updatedAt'])
+        && data.submitterUid is string && data.submitterUid.size() >= 1 && data.submitterUid.size() <= 128
+        && data.contributorName is string && data.contributorName.size() >= 2 && data.contributorName.size() <= 120
+        && data.submissionType in ['historical_photograph', 'family_picture', 'traditional_song', 'cultural_video', 'historical_document', 'audio_recording', 'elder_interview', 'ancestral_story', 'village_history', 'disappearing_tradition']
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 200
+        && (!('dateCaptured' in data) || (data.dateCaptured is string && data.dateCaptured.size() <= 80))
+        && data.locationVillage is string && data.locationVillage.size() >= 2 && data.locationVillage.size() <= 100
+        && data.description is string && data.description.size() >= 10 && data.description.size() <= 5000
+        && data.permissionGranted is bool && data.permissionGranted == true
+        && (!('permissionStatement' in data) || (data.permissionStatement is string && data.permissionStatement.size() <= 500))
+        && (!('mediaDataUrl' in data) || (data.mediaDataUrl is string && data.mediaDataUrl.size() <= 550000))
+        && (!('externalMediaUrl' in data) || (data.externalMediaUrl is string && data.externalMediaUrl.size() <= 500))
+        && data.approvalStatus in ['pending', 'approved', 'rejected', 'removed']
+        && data.verificationStatus in ['awaiting_historian_review', 'community_verified', 'elder_endorsed']
+        && data.correctionRequested is bool
+        && data.removalRequested is bool
+        && (!('correctionNote' in data) || (data.correctionNote is string && data.correctionNote.size() <= 1000))
+        && (!('editorialNote' in data) || (data.editorialNote is string && data.editorialNote.size() <= 1000))
+        && (!('reviewedByUid' in data) || (data.reviewedByUid is string && data.reviewedByUid.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSiteConfig(data) {
+      return data.keys().hasAll(['updatedByUid', 'updatedAt'])
+        && data.keys().hasOnly(['heroTitle', 'heroSubtitle', 'heroTagline', 'seoTitle', 'seoDescription', 'seoKeywords', 'announcementBanner', 'navOrder', 'updatedByUid', 'updatedAt'])
+        && (!('heroTitle' in data) || (data.heroTitle is string && data.heroTitle.size() <= 200))
+        && (!('heroSubtitle' in data) || (data.heroSubtitle is string && data.heroSubtitle.size() <= 500))
+        && (!('heroTagline' in data) || (data.heroTagline is string && data.heroTagline.size() <= 200))
+        && (!('seoTitle' in data) || (data.seoTitle is string && data.seoTitle.size() <= 120))
+        && (!('seoDescription' in data) || (data.seoDescription is string && data.seoDescription.size() <= 300))
+        && (!('seoKeywords' in data) || (data.seoKeywords is string && data.seoKeywords.size() <= 500))
+        && (!('announcementBanner' in data) || (data.announcementBanner is string && data.announcementBanner.size() <= 300))
+        && (!('navOrder' in data) || (data.navOrder is string && data.navOrder.size() <= 1500))
+        && data.updatedByUid is string && data.updatedByUid == request.auth.uid
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInquiry(data) {
+      return data.keys().hasAll(['senderUid', 'senderName', 'topic', 'message', 'status', 'createdAt'])
+        && data.keys().hasOnly(['senderUid', 'senderName', 'topic', 'villageFocus', 'message', 'status', 'createdAt'])
+        && data.senderUid is string && data.senderUid == request.auth.uid
+        && data.senderName is string && data.senderName.size() >= 2 && data.senderName.size() <= 120
+        && data.topic in ['research_access', 'heritage_contribution', 'village_correction', 'diaspora_network', 'visit_ogume', 'general']
+        && (!('villageFocus' in data) || (data.villageFocus is string && data.villageFocus.size() <= 80))
+        && data.message is string && data.message.size() >= 10 && data.message.size() <= 3000
+        && data.status in ['new', 'reviewed', 'archived']
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    match /user_profiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isSuperAdmin());
+      allow list: if isSuperAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().role == 'member'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner(userId) && incoming().role == existing().role && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'villageAffiliation', 'updatedAt']))
+          || (isSuperAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'displayName', 'villageAffiliation', 'updatedAt']))
+        );
+      allow delete: if isSuperAdmin() && isValidId(userId);
+    }
+
+    match /villages/{villageId} {
+      allow get: if isValidId(villageId);
+      allow list: if resource.data.slug is string;
+      allow create: if isEditorialStaff()
+        && isValidId(villageId)
+        && isValidVillage(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isEditorialStaff()
+        && isValidId(villageId)
+        && isValidVillage(incoming())
+        && incoming().slug == existing().slug
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'historicalBackground', 'lineageInfo', 'traditionalInstitutions', 'culturalPractices', 'notablePersonalities', 'landmarks', 'verificationStatus', 'sourceCitations', 'updatedByUid', 'updatedAt']);
+      allow delete: if isSuperAdmin() && isValidId(villageId);
+    }
+
+    match /articles/{articleId} {
+      allow get: if isValidId(articleId) && (resource.data.status == 'published' || isEditorialStaff());
+      allow list: if resource.data.status == 'published' || isEditorialStaff();
+      allow create: if isEditorialStaff()
+        && isValidId(articleId)
+        && isValidArticle(incoming())
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isEditorialStaff()
+        && isValidId(articleId)
+        && isValidArticle(incoming())
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['slug', 'title', 'category', 'pageTarget', 'summary', 'body', 'epistemicClassification', 'citations', 'authorName', 'status', 'imageUrl', 'updatedAt']);
+      allow delete: if isEditorialStaff() && isValidId(articleId);
+    }
+
+    match /museum_exhibits/{exhibitId} {
+      allow get: if isValidId(exhibitId) && (resource.data.status == 'published' || isEditorialStaff());
+      allow list: if resource.data.status == 'published' || isEditorialStaff();
+      allow create: if isEditorialStaff()
+        && isValidId(exhibitId)
+        && isValidExhibit(incoming())
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isEditorialStaff()
+        && isValidId(exhibitId)
+        && isValidExhibit(incoming())
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['accessionNumber', 'title', 'category', 'period', 'village', 'description', 'provenance', 'medium', 'source', 'creator', 'originalUrl', 'dateRecorded', 'location', 'copyrightStatus', 'permissionStatus', 'verificationStatus', 'imageUrl', 'isPlaceholder', 'status', 'updatedAt']);
+      allow delete: if isEditorialStaff() && isValidId(exhibitId);
+    }
+
+    match /documentaries/{docId} {
+      allow get: if isValidId(docId) && (resource.data.status == 'published' || isEditorialStaff());
+      allow list: if resource.data.status == 'published' || isEditorialStaff();
+      allow create: if isEditorialStaff()
+        && isValidId(docId)
+        && isValidDocumentary(incoming())
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isEditorialStaff()
+        && isValidId(docId)
+        && isValidDocumentary(incoming())
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'collectionName', 'duration', 'year', 'village', 'sourceType', 'videoUrl', 'thumbnailUrl', 'description', 'subtitlesSummary', 'speakerOrDirector', 'permissionStatus', 'status', 'updatedAt']);
+      allow delete: if isEditorialStaff() && isValidId(docId);
+    }
+
+    match /festivals_events/{eventId} {
+      allow get: if isValidId(eventId) && (resource.data.status == 'published' || isEditorialStaff());
+      allow list: if resource.data.status == 'published' || isEditorialStaff();
+      allow create: if isEditorialStaff()
+        && isValidId(eventId)
+        && isValidFestivalEvent(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isEditorialStaff()
+        && isValidId(eventId)
+        && isValidFestivalEvent(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'festivalType', 'monthIndex', 'dateLabel', 'village', 'description', 'significance', 'isSacredRestricted', 'status', 'updatedByUid', 'updatedAt']);
+      allow delete: if isEditorialStaff() && isValidId(eventId);
+    }
+
+    match /memory_submissions/{submissionId} {
+      allow get: if isValidId(submissionId) && (
+        resource.data.approvalStatus == 'approved'
+        || (isSignedIn() && resource.data.submitterUid == request.auth.uid)
+        || isEditorialStaff()
+      );
+      allow list: if resource.data.approvalStatus == 'approved'
+        || (isSignedIn() && resource.data.submitterUid == request.auth.uid)
+        || isEditorialStaff();
+      allow create: if isVerifiedUser()
+        && isValidId(submissionId)
+        && isValidMemorySubmission(incoming())
+        && incoming().submitterUid == request.auth.uid
+        && (incoming().approvalStatus == 'pending' || isApprovedContributor())
+        && incoming().verificationStatus == 'awaiting_historian_review'
+        && incoming().correctionRequested == false
+        && incoming().removalRequested == false
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(submissionId)
+        && isValidMemorySubmission(incoming())
+        && incoming().submitterUid == existing().submitterUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner(existing().submitterUid)
+            && incoming().approvalStatus == existing().approvalStatus
+            && incoming().verificationStatus == existing().verificationStatus
+            && incoming().diff(existing()).affectedKeys().hasOnly(['correctionRequested', 'removalRequested', 'correctionNote', 'updatedAt']))
+          || (isEditorialStaff()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'dateCaptured', 'locationVillage', 'description', 'approvalStatus', 'verificationStatus', 'correctionRequested', 'removalRequested', 'editorialNote', 'reviewedByUid', 'updatedAt']))
+        );
+      allow delete: if isSuperAdmin() && isValidId(submissionId);
+    }
+
+    match /site_config/{configId} {
+      allow get: if isValidId(configId);
+      allow list: if resource.data.updatedAt is timestamp;
+      allow create: if isSuperAdmin()
+        && isValidId(configId)
+        && isValidSiteConfig(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isSuperAdmin()
+        && isValidId(configId)
+        && isValidSiteConfig(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['heroTitle', 'heroSubtitle', 'heroTagline', 'seoTitle', 'seoDescription', 'seoKeywords', 'announcementBanner', 'navOrder', 'updatedByUid', 'updatedAt']);
+      allow delete: if isSuperAdmin() && isValidId(configId);
+    }
+
+    match /contact_inquiries/{inquiryId} {
+      allow get: if isValidId(inquiryId) && (isEditorialStaff() || (isSignedIn() && resource.data.senderUid == request.auth.uid));
+      allow list: if isEditorialStaff() || (isSignedIn() && resource.data.senderUid == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(inquiryId)
+        && isValidInquiry(incoming())
+        && incoming().status == 'new'
+        && incoming().createdAt == request.time;
+      allow update: if isEditorialStaff()
+        && isValidId(inquiryId)
+        && isValidInquiry(incoming())
+        && incoming().senderUid == existing().senderUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isSuperAdmin() && isValidId(inquiryId);
+    }
+  }
+}
